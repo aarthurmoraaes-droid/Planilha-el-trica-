@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<title>Planilha Elétrica</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+
+body{
+font-family:Arial;
+background:#111;
+color:white;
+padding:20px;
+}
+
+h1{
+color:yellow;
+}
+
+button{
+background:red;
+color:white;
+border:none;
+padding:10px;
+margin:5px;
+cursor:pointer;
+}
+
+input{
+padding:6px;
+margin:5px;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:20px;
+}
+
+th{
+background:black;
+color:yellow;
+}
+
+td,th{
+border:1px solid #555;
+padding:8px;
+text-align:center;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>PLANILHA ELÉTRICA</h1>
+
+Distância da Distribuidora até QDC (m):
+<input id="distancia" type="number">
+
+<button onclick="addRoom()">Adicionar Cômodo</button>
+<button onclick="gerarPDF()">Gerar PDF</button>
+
+<table id="tabela">
+
+<tr>
+
+<th>Cômodo</th>
+<th>m²</th>
+<th>Lâmpadas</th>
+<th>TUG</th>
+<th>TUE</th>
+<th>Carga (W)</th>
+<th>Disjuntor</th>
+<th>Bitola</th>
+<th>Queda Tensão</th>
+<th>Excluir</th>
+
+</tr>
+
+</table>
+
+<h3>Equipamentos específicos</h3>
+
+Nome:
+<input id="equipNome">
+
+Potência(W):
+<input id="equipPot">
+
+<button onclick="addEquip()">Adicionar Equipamento</button>
+
+<ul id="listaEquip"></ul>
+
+<h3>Outros comandos / anotações</h3>
+
+<textarea id="anotacoes" rows="4" style="width:100%"></textarea>
+
+<script>
+
+let equipamentos = []
+
+function addEquip(){
+
+let nome = document.getElementById("equipNome").value
+let pot = Number(document.getElementById("equipPot").value)
+
+equipamentos.push({nome,pot})
+
+let li = document.createElement("li")
+li.innerText = nome+" - "+pot+"W"
+document.getElementById("listaEquip").appendChild(li)
+
+}
+
+function addRoom(){
+
+let tabela = document.getElementById("tabela")
+
+let row = tabela.insertRow()
+
+row.innerHTML=`
+
+<td><input></td>
+<td><input type="number" onchange="calc(this)"></td>
+<td class="lamp"></td>
+<td class="tug"></td>
+<td class="tue"></td>
+<td class="carga"></td>
+<td class="disj"></td>
+<td class="bitola"></td>
+<td class="queda"></td>
+<td><button onclick="this.parentElement.parentElement.remove()">X</button></td>
+
+`
+
+}
+
+function calc(input){
+
+let row = input.parentElement.parentElement
+
+let m2 = Number(input.value)
+
+let lamp = Math.ceil(m2/6)
+
+let tug = Math.ceil(m2/5)
+
+let tue = equipamentos.length
+
+let cargaLamp = lamp*100
+let cargaTug = tug*100
+let cargaTue = 0
+
+equipamentos.forEach(e=>{
+cargaTue += e.pot
+})
+
+let cargaTotal = cargaLamp+cargaTug+cargaTue
+
+let disjuntor = 10
+
+if(cargaTotal>2000) disjuntor=16
+if(cargaTotal>3500) disjuntor=20
+if(cargaTotal>5000) disjuntor=32
+
+let bitola="1.5mm²"
+
+if(disjuntor>=16) bitola="2.5mm²"
+if(disjuntor>=32) bitola="4mm²"
+
+let distancia = Number(document.getElementById("distancia").value)
+
+let queda = ((2*distancia*cargaTotal)/(56*220*bitola.replace("mm²",""))).toFixed(2)
+
+row.querySelector(".lamp").innerText = lamp
+row.querySelector(".tug").innerText = tug
+row.querySelector(".tue").innerText = tue
+row.querySelector(".carga").innerText = cargaTotal+"W"
+row.querySelector(".disj").innerText = disjuntor+"A"
+row.querySelector(".bitola").innerText = bitola
+row.querySelector(".queda").innerText = queda+"V"
+
+}
+
+function gerarPDF(){
+
+const { jsPDF } = window.jspdf
+
+let doc = new jsPDF()
+
+doc.text("Planilha Elétrica",20,20)
+
+let linhas = document.querySelectorAll("#tabela tr")
+
+let y = 40
+
+linhas.forEach((l,i)=>{
+
+let texto = l.innerText
+
+doc.text(texto,20,y)
+
+y+=10
+
+})
+
+doc.save("planilha_eletrica.pdf")
+
+}
+
+</script>
+
+</body>
+</html>
